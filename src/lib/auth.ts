@@ -2,6 +2,7 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const authOptions: NextAuthOptions = {
   session: {
@@ -21,8 +22,17 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
+        const normalizedEmail = credentials.email.toLowerCase().trim();
+
+        // Límite por cuenta objetivo (no por IP): protege contra probar
+        // contraseñas sin parar contra un email concreto, que es el ataque
+        // real aquí — una IP se puede cambiar, el email que atacan no.
+        if (!rateLimit(`login:${normalizedEmail}`, 10, 15 * 60 * 1000)) {
+          return null;
+        }
+
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email.toLowerCase().trim() },
+          where: { email: normalizedEmail },
         });
         if (!user) return null;
         if (user.banned) throw new Error("BANNED");

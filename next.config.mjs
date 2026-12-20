@@ -18,6 +18,24 @@ const nextConfig = {
   images: {
     remotePatterns,
   },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Evita que otra web nos incruste en un <iframe> para trucos de
+          // clickjacking (hacer clic creyendo que se pulsa otra cosa).
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // El navegador no debe "adivinar" el tipo de un archivo distinto
+          // al que declaramos (mitiga algunos trucos de subida de archivos).
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Nada en la web usa cámara, micro o ubicación: lo cerramos explícitamente.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",
